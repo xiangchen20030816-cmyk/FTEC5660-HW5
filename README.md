@@ -125,6 +125,9 @@ The analyst starts with the provided initial instructions, which are first evalu
 | Round 2              |                           65.0% |            76% | Accepted |
 | Round 3              |                           77.5% |           100% | Accepted |
 
+The final test accuracy was 100% (100/100).
+The complete run took 2.8 minutes and used 643 model calls during improvement.
+
 ### 3. Analysis of learned instructions
 
 The final instructions are available in [best_instructions.txt](best_instructions.txt).
@@ -140,9 +143,13 @@ The first round identified percentage changes and annualized growth rates. The s
 
 The instructions also learned to use the exact rows and years, preserve the signs and units, and avoid premature rounding. They did not introduce specific new formulas for average or ratio questions; the analyst handled these correctly on the public test set.
 
-No incorrect learned rule was observed on this run's check or test questions. However, the rules may do not address every edge case.
+No incorrect learned rule was observed on this run's check or test questions. However, the rules may not address every edge case.
 ### 4. Remaining test errors
 
 There were no incorrect answers among the 100 questions in `results.csv`. Therefore, no remaining test error can be reported for this run.
 
 One example of a small numerical difference is question T010, “What was the ratio of Non-U.S. DB plans to DC plans in 2019?” The analyst returned 0.2336538462, whereas the reference answer was 0.2337. The difference is approximately 0.00004615 and is consistent with rounding the model's answer to four decimal places. It falls within the scoring tolerance and is correctly classified as a correct answer, not a failure.
+
+## Reflection
+
+[Human-AI Collaboration — Reflection](FTEC%205660%20HW5.pdf)
