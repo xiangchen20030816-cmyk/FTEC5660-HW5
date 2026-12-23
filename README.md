@@ -108,4 +108,41 @@ questions and the desks' answers were written for this course.
 
 ## Homework 5 solution
 
-(Write your report here: see the handout.)
+### 1. Self-improving loop
+
+![Self-improving analyst workflow](hw5_workflow.png)
+
+The analyst starts with the provided initial instructions, which are first evaluated on the check set. In each round, the analyst answers the learn set, and all mistakes with a valid numerical answer are collected. The optimizer LLM receives the current instructions, reports, questions, incorrect answers, and correct answers. Its prompt asks it to identify recurring causes of errors, compare possible interpretations against numerical evidence, confirm rules with multiple examples where possible, and preserve useful existing rules. A new instruction is accepted only if its check accuracy is strictly higher than that of the current best instruction. Empty or unchanged rewrites are rejected without evaluation. The loop stops after at most five rounds, when check accuracy reaches 100%, or when no usable learning mistakes remain. The original analyst uses one LLM call per question, returning a numerical answer in JSON format.
+
+### 2. Experimental results
+
+![Check accuracy across optimization rounds](hw5_check_accuracy.png)
+
+| Stage                | Learn accuracy before rewriting | Check accuracy | Decision |
+| -------------------- | ------------------------------: | -------------: | -------- |
+| Initial instructions |                               — |            56% | Baseline |
+| Round 1              |                           57.5% |            71% | Accepted |
+| Round 2              |                           65.0% |            76% | Accepted |
+| Round 3              |                           77.5% |           100% | Accepted |
+
+### 3. Analysis of learned instructions
+
+The final instructions are available in [best_instructions.txt](best_instructions.txt).
+
+The first round identified percentage changes and annualized growth rates. The second round added rules for absolute changes and changes in shares, but omitted the earlier explicit rule for ordinary “change in” questions. The third round restored that rule while retaining the other conventions. This illustrates why candidate instructions must be validated rather than automatically accepted.
+
+| Question type                              | Learned house style                                          |
+| ------------------------------------------ | ------------------------------------------------------------ |
+| Change in a line item                      | Signed percentage change: (later - earlier) / earlier × 100  |
+| Growth over multiple years                 | Annualized compound growth rate: ((later / earlier)^(1/n) - 1) × 100, where n is the number of annual intervals |
+| By how much did an item increase/decrease? | Absolute change in the table's units; a decrease is reported as a positive magnitude |
+| Change in X as a share of Y                | Difference between the later and earlier shares in percentage points, rather than the relative percentage change of the shares |
+
+The instructions also learned to use the exact rows and years, preserve the signs and units, and avoid premature rounding. They did not introduce specific new formulas for average or ratio questions; the analyst handled these correctly on the public test set.
+
+No incorrect learned rule was observed on this run's check or test questions. However, the rules may do not address every edge case.
+### 4. Remaining test errors
+
+There were no incorrect answers among the 100 questions in `results.csv`. Therefore, no remaining test error can be reported for this run.
+
+One example of a small numerical difference is question T010, “What was the ratio of Non-U.S. DB plans to DC plans in 2019?” The analyst returned 0.2336538462, whereas the reference answer was 0.2337. The difference is approximately 0.00004615 and is consistent with rounding the model's answer to four decimal places. It falls within the scoring tolerance and is correctly classified as a correct answer, not a failure.

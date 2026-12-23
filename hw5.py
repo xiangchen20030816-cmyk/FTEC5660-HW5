@@ -97,8 +97,127 @@ def improve(llm: Any, llm_creative: Any, learn: list[dict], check: list[dict],
         {"round": 1, "check_score": 71.0, "kept": True, "instructions": "..."}
     """
     ### YOUR CODE HERE
+
+    # best	当前表现最好的分析师指令
+    # best_check	当前最佳指令在检查集上的准确率
+    # history	记录每轮优化过程
+
+    best = INITIAL_INSTRUCTIONS
     history: list[dict] = []
-    return INITIAL_INSTRUCTIONS, history
+
+    # Evaluate the initial instructions on the check set.
+    best_check, _ = score(llm, best, check)
+    print(f"Initial check accuracy: {best_check:.1f}%")
+
+    optimizer_system = (
+        "You are an experienced equity research analyst improving another "
+        "analyst's instructions through feedback. Infer general conventions "
+        "from the evidence rather than assuming a particular desk's rules. "
+        "Return only the complete revised analyst instructions as plain text."
+    )
+
+    for round_no in range(1, min(max_rounds, MAX_ROUNDS) + 1):
+
+        if best_check == 100.0:
+            print("Check accuracy is 100%; stopping early.")
+            break
+
+        # 收集错误
+        learn_score, rows = score(llm, best, learn)
+        wrong = [row for row in rows if not row["correct"]]
+
+        print(
+            f"Round {round_no}: learn accuracy {learn_score:.1f}%, "
+            f"{len(wrong)} mistakes"
+        )
+
+        # 构建学习策略
+        examples = [
+            row for row in wrong
+            if row["model_answer"] is not None
+        ]
+
+        if not examples:
+            print("No usable mistake examples remain; stopping early.")
+            break
+
+        evidence = "\n\n".join(
+            mistake_text(row) for row in examples
+        )
+
+        # 2. Learn general rules from the mistakes.
+        optimizer_prompt = f"""Current analyst instructions:
+{best}
+
+The analyst made the following mistakes on previously answered questions.
+Each example includes the report, the question, the analyst's answer,
+and the desk's correct answer.
+
+{evidence}
+
+Improve the analyst's instructions using these examples.
+
+- Examine the evidence and identify recurring causes of mistakes.
+- Compare plausible interpretations and calculations against the
+  correct answers. Use multiple examples to confirm a rule where possible.
+- Distinguish misunderstandings of the question from data-reading,
+  arithmetic, sign, unit, and rounding errors.
+- Infer general rules from the meaning of questions, not just their wording.
+- Preserve useful existing instructions and change rules only when the
+  evidence supports the alteration.
+- Do not memorize company-specific numbers, answers, or examples.
+- Where the evidence is ambiguous, avoid inventing unsupported conventions.
+- Preserve numerical precision and avoid premature rounding.
+- Return concise, complete revised instructions that can answer unseen
+  questions independently.
+"""
+        #优化器提供当前最佳指令及所有有效错误，并要求其生成完整的新指令
+        candidate = ask(
+            llm_creative,
+            optimizer_system,
+            optimizer_prompt
+        ).strip()
+
+        previous_best = best_check
+        candidate_check = None
+        kept = False
+
+        # 验证与选择
+        if candidate and candidate != best.strip():
+
+            candidate_check, _ = score(llm, candidate, check)
+
+            # 如果更好就保留
+            if candidate_check > best_check:
+                best = candidate
+                best_check = candidate_check
+                kept = True
+
+            print(
+                f"Round {round_no}: candidate check {candidate_check:.1f}%, "
+                f"best check {best_check:.1f}% "
+                f"({'kept' if kept else 'rejected'})"
+            )
+
+        else:
+            print(
+                f"Round {round_no}: empty or unchanged rewrite; rejected."
+            )
+
+        # 记录实验历史
+        history.append({
+            "round": round_no,
+            "learn_score": learn_score,
+            "check_score": candidate_check,
+            "previous_best_check_score": previous_best,
+            "best_check_score": best_check,
+            "kept": kept,
+            "instructions": candidate,
+        })
+
+    return best, history
+    # history: list[dict] = []
+    # return INITIAL_INSTRUCTIONS, history
 
 
 # Everything below is provided. No edits are needed.
